@@ -1,0 +1,1771 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Sheru Bhai Runner</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; }
+  html, body { width:100%; height:100%; overflow:hidden; background:#1b2340; font-family:system-ui, Roboto, Arial, sans-serif; touch-action:none; overscroll-behavior:none; }
+  canvas#game { position:fixed; left:0; top:0; display:block; touch-action:none; }
+  #hud { position:fixed; left:0; right:0; top:0; padding:calc(env(safe-area-inset-top, 0px) + 10px) 10px 0; display:flex; justify-content:space-between; align-items:flex-start; pointer-events:none; color:#fff; }
+  .pill { background:rgba(10,14,35,.65); border:2px solid rgba(255,255,255,.18); border-radius:14px; padding:6px 12px; font-weight:800; font-size:17px; line-height:1.25; }
+  .pill small { display:block; font-size:11px; opacity:.75; font-weight:700; }
+  #btns { display:flex; gap:8px; pointer-events:auto; }
+  .icon { width:44px; height:44px; border-radius:12px; border:2px solid rgba(255,255,255,.25); background:rgba(10,14,35,.65); color:#fff; font-size:18px; font-weight:800; }
+    .screen { position:fixed; inset:0; display:none; align-items:flex-end; justify-content:center; padding:18px 14px calc(env(safe-area-inset-bottom, 0px) + 20px); background:transparent; }
+  .screen.show { display:flex; }
+  .card { width:100%; max-width:340px; max-height:100%; overflow:auto; text-align:center; color:#fff; background:linear-gradient(#2c3566,#1a2046); border:3px solid #ffc928; border-radius:22px; padding:18px 16px; box-shadow:0 12px 40px rgba(0,0,0,.5); }
+  #startScreen .card { max-width:390px; background:linear-gradient(180deg,rgba(14,20,48,.78),rgba(10,14,35,.95) 45%); border-width:2.5px; border-radius:26px; padding:16px; box-shadow:0 14px 36px rgba(0,0,0,.55); }
+
+  .lobby-top { position:fixed; left:0; right:0; top:calc(env(safe-area-inset-top, 0px) + 64px); text-align:center; pointer-events:none; display:none; }
+  body.in-lobby .lobby-top { display:block; }
+    body.in-lobby #hud, body.in-lobby #missionPill { display:none; }
+  #magnetPill.warn { border-color:#ff5252; color:#ff9e9e; }
+
+  body.in-lobby #startScreen { align-items:flex-end; padding-bottom:16px; }
+  body.in-lobby #hud,
+body.in-lobby #missionPill,
+body.in-lobby .hud,
+body.in-lobby .top-hud { display:none !important; }
+
+  body.in-lobby #startScreen { align-items:center; padding-bottom:16px; }
+body.in-lobby #startScreen .card { background:linear-gradient(180deg,rgba(18,24,56,.92),rgba(10,14,35,.96)); border-color:#ffc928; box-shadow:0 14px 36px rgba(0,0,0,.55); padding:14px; }
+body.in-lobby #hero,
+#startScreen .card canvas { max-height:170px; width:auto; max-width:100%; margin:4px auto; display:block; filter:none; box-shadow:none; }
+
+  body.in-lobby #hero { width:110px; margin:0 auto 4px; filter:none; box-shadow:none; }
+
+  .lobby-title { font-size:38px; font-weight:900; color:#ffc928; text-shadow:0 4px 0 #8f2412, 0 8px 20px rgba(0,0,0,.55); letter-spacing:1.5px; }
+  .lobby-stats { display:inline-flex; gap:10px; margin-top:6px; background:rgba(10,14,35,.72); border:2px solid rgba(255,201,40,.5); border-radius:999px; padding:5px 14px; font-size:13px; font-weight:800; color:#fff; }
+  .lobby-row { display:flex; gap:8px; margin-top:10px; }
+  .sub-btn { flex:1; padding:10px 8px; border-radius:14px; border:2px solid rgba(255,255,255,.24); background:rgba(12,18,44,.88); color:#ffe066; font-size:13px; font-weight:800; }
+  #lobbyDrawer { display:none; margin-top:10px; padding:10px; border-radius:14px; background:rgba(8,12,30,.85); border:1.5px solid rgba(255,201,40,.35); font-size:13px; }
+  #lobbyDrawer.open { display:block; }
+
+  h1 { font-size:32px; color:#ffc928; text-shadow:0 3px 0 #b3361b; letter-spacing:1px; }
+  h2 { font-size:28px; color:#ff6b5a; margin-bottom:8px; }
+  p { font-size:14px; line-height:1.55; margin:8px 0; opacity:.95; }
+  .big { font-size:44px; font-weight:900; color:#ffc928; }
+  .btn { width:100%; margin-top:12px; padding:14px; font-size:20px; font-weight:900; color:#3a1c00; border:none; border-radius:16px; background:linear-gradient(#ffe066,#ffae00); box-shadow:0 5px 0 #a86400; }
+  .btn:active { transform:translateY(3px); box-shadow:0 2px 0 #a86400; }
+  
+  @media (max-height:520px) { .lobby-top { top:54px; } .lobby-title { font-size:26px; } h1 { font-size:24px; } p { margin:4px 0; } }
+
+</style>
+</head>
+<body>
+
+<canvas id="game"></canvas>
+<div id="missionPill" style="position:fixed;left:50%;top:72px;transform:translateX(-50%);background:rgba(10,14,35,.72);border:1.5px solid #ffc928;border-radius:999px;padding:4px 12px;color:#ffe066;font-size:12px;font-weight:800;pointer-events:none;">MISSION</div>
+<div id="magnetPill" style="display:none; position:fixed; left:50%; top:112px; transform:translateX(-50%); background:rgba(14,20,48,.88); border:2px solid #ffc928; border-radius:999px; padding:4px 12px; font-size:12px; font-weight:900; color:#ffe066; z-index:20;">🧲 <span id="magnetTime">0.0s</span></div>
+<div id="boardPill" style="display:none; position:fixed; left:50%; top:148px; transform:translateX(-50%); background:rgba(14,20,48,.88); border:2px solid #4deeea; border-radius:999px; padding:4px 12px; font-size:12px; font-weight:900; color:#9efeff; z-index:20;">🛹 <span id="boardTime">0.0s</span></div>
+
+<div id="hud">
+  <div class="pill"><small>SCORE</small><span id="score">0</span></div>
+  <div class="pill"><small>COINS</small><span id="coins">0</span></div>
+  <div class="pill"><small>BEST</small><span id="best">0</span></div>
+  <div id="btns">
+    <button class="icon" id="muteBtn" aria-label="Sound">🔊</button>
+    <button class="icon" id="pauseBtn" aria-label="Pause">II</button>
+    
+  </div>
+</div>
+<div class="lobby-top">
+  <div class="lobby-title">SHERU RUSH</div>
+  <div class="lobby-stats">
+    <span id="lobbyBest">BEST 0</span>
+    <span>•</span>
+    <span id="lobbyCoins">COINS 0</span>
+  </div>
+</div>
+
+<div class="screen show" id="startScreen">
+  <div class="card">
+    <h1>SHERU BHAI</h1>
+    <p><b>Railway Runner</b></p>
+    <canvas id="hero" width="300" height="340"></canvas>
+    <p>Swipe ⬅️ ➡️ to change lane<br>Swipe ⬆️ to jump the low barriers<br>Swipe ⬇️ to slide under the high ones<br>🚆 Moving trains are deadly!<br>Take a ramp to run on top of parked trains!</p>
+    <button class="btn" id="startBtn">▶ PLAY</button>
+          <div class="lobby-row">
+        <button class="sub-btn" id="missionBtn" type="button">MISSIONS</button>
+        <button class="sub-btn" id="tipsBtn" type="button">HOW TO PLAY</button>
+      </div>
+      <div class="lobby-row">
+        <button class="sub-btn" id="btnWardrobe" type="button" onclick="openWardrobe()">DRESSES (10)</button>
+      </div>
+
+    <div id="lobbyDrawer"></div>
+
+  </div>
+</div>
+
+<div class="screen" id="pauseScreen">
+  <div class="card">
+    <h1>PAUSED</h1>
+    <button class="btn" id="resumeBtn">▶ RESUME</button>
+  </div>
+</div>
+
+<div class="screen" id="overScreen">
+  <div class="card">
+    <h2>GAME OVER</h2>
+    <p id="reason"></p>
+    <div class="big" id="finalScore">0</div>
+    <p id="finalInfo"></p>
+    <button class="btn" id="restartBtn">↻ RESTART</button>
+    <button class="sub-btn" id="lobbyBtn" type="button" style="width:100%;margin-top:8px;">🏠 LOBBY</button>
+  </div>
+</div>
+
+    <div id="wardrobeModal" style="display:none;position:fixed;inset:0;z-index:50;background:rgba(8,12,24,.88);padding:16px;overflow:auto;">
+  <div style="max-width:420px;margin:0 auto;background:#141b2d;border:2px solid #ffc928;border-radius:16px;padding:14px;color:#fff;font-family:system-ui,sans-serif;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <b>Sheru Bhai Wardrobe (<span id="wCoins">0</span> coins)</b>
+      <button type="button" onclick="closeWardrobe()" style="background:#ff4d4d;color:#fff;border:0;border-radius:8px;padding:4px 10px;font-weight:800;">✕</button>
+    </div>
+        <div id="wardrobeMsg" style="display:none;margin-bottom:8px;padding:7px 10px;border-radius:10px;background:rgba(255,77,77,.18);border:1px solid #ff6b6b;color:#ffd6d6;font-size:12px;font-weight:800;"></div>
+
+    <div id="wardrobeGrid" style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;"></div>
+  </div>
+</div>
+<script>
+
+'use strict';
+window.addEventListener('error', (e) => {
+  document.body.insertAdjacentHTML('beforeend',
+    `<div style="position:fixed;inset:auto 8px 8px;z-index:9999;background:#900;color:#fff;padding:8px;font:12px monospace">${e.message} @ ${e.lineno}</div>`);
+});
+
+/* ================= SETUP ================= */
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const $ = id => document.getElementById(id);
+
+const LANE_W = 2;        // world width of one lane
+const PZ = 8;            // player's distance from the camera
+const NEAR = 2;          // near clipping plane
+const FAR = 130;         // draw distance
+const START_SPEED = 18;
+const MAX_SPEED = 40;
+const ACCEL = 0.3;
+const GRAVITY = 40;
+const JUMP_V = 13;
+const SLIDE_TIME = 0.7;
+const TRAIN_H = 3.2;
+const ROOF_MIN = TRAIN_H - 0.6;   // above this height you are on the roof, not inside the train
+const RAMP_LEN = 7;
+
+let W = 0, H = 0, F = 0, horizon = 0, camBase = 5, camY = 5, camX = 0, camLift = 0;
+let skyGrad = null, sunGlow = null, fogGrad = null, fogY0 = 0, fogH = 0, vignette = null;
+let skyline = [], clouds = [], sunX = 0, sunY = 0, sunR = 0;
+
+// small soft glow sprite, reused for lamps and headlights
+const glowSprite = document.createElement('canvas');
+glowSprite.width = glowSprite.height = 64;
+(function () {
+  const g = glowSprite.getContext('2d');
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,244,200,1)');
+  gr.addColorStop(0.35, 'rgba(255,230,150,.45)');
+  gr.addColorStop(1, 'rgba(255,220,120,0)');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 64, 64);
+})();
+
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+  W = Math.max(1, window.innerWidth);
+  H = Math.max(1, window.innerHeight);
+  canvas.width = Math.round(W * dpr);
+  canvas.height = Math.round(H * dpr);
+  canvas.style.width = W + 'px';
+  canvas.style.height = H + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  const sp = Math.min(W / 7.4, H * 0.12);   // pixels per unit at the player
+  horizon = H * 0.27;
+  F = sp * PZ;
+  camBase = (H * 0.8 - horizon) / sp;
+  camY = camBase + camLift;
+
+  skyGrad = ctx.createLinearGradient(0, 0, 0, horizon);
+  skyGrad.addColorStop(0, '#3b6fd8');
+  skyGrad.addColorStop(0.65, '#8ec5ff');
+  skyGrad.addColorStop(1, '#ffd9a8');
+
+  sunX = W * 0.78; sunY = horizon * 0.5; sunR = Math.min(W, H) * 0.055;
+  sunGlow = ctx.createRadialGradient(sunX, sunY, sunR * 0.5, sunX, sunY, sunR * 4.5);
+  sunGlow.addColorStop(0, 'rgba(255,243,190,.65)');
+  sunGlow.addColorStop(1, 'rgba(255,243,190,0)');
+
+  fogY0 = horizon - H * 0.05;
+  fogH = H * 0.25;
+  fogGrad = ctx.createLinearGradient(0, fogY0, 0, fogY0 + fogH);
+  fogGrad.addColorStop(0, 'rgba(255,214,170,0)');
+  fogGrad.addColorStop(0.2, 'rgba(255,214,170,.6)');
+  fogGrad.addColorStop(1, 'rgba(255,214,170,0)');
+
+  vignette = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.45, W / 2, H / 2, Math.max(W, H) * 0.82);
+  vignette.addColorStop(0, 'rgba(5,8,25,0)');
+  vignette.addColorStop(1, 'rgba(5,8,25,.4)');
+
+  skyline = [];
+  let x = -20, i = 0;
+  while (x < W + 20) {
+    const w = 18 + rand(i * 7.3) * 30;
+    skyline.push({ x, w, h: horizon * (0.08 + rand(i * 3.1) * 0.28) });
+    x += w + 2;
+    i++;
+  }
+  clouds = [];
+  for (let k = 0; k < 6; k++) clouds.push({ x: rand(k * 5.1) * W, y: horizon * (0.12 + rand(k * 2.7) * 0.5), s: 0.6 + rand(k * 9.3) * 0.9 });
+}
+
+function rand(n) {                       // repeatable pseudo-random 0..1
+  const v = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return v - Math.floor(v);
+}
+
+/* ================= STORAGE ================= */
+function load(key) { try { return Number(localStorage.getItem(key)) || 0; } catch (e) { return 0; } }
+function save(key, v) { try { localStorage.setItem(key, String(v)); } catch (e) {} }
+let best = load('sheru_best');
+
+/* ================= SOUND EFFECTS (Web Audio) ================= */
+let audio = null, muted = load('sheru_muted') === 1, noiseBuf = null;
+
+function initAudio() {
+  try {
+    if (!audio) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      audio = new AC();
+      noiseBuf = audio.createBuffer(1, Math.floor(audio.sampleRate * 0.6), audio.sampleRate);
+      const data = noiseBuf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    }
+    if (audio.state === 'suspended') audio.resume();
+  } catch (e) { audio = null; }
+}
+
+function tone(f1, f2, dur, type, vol, delay) {
+  if (!audio || muted) return;
+  const t = audio.currentTime + (delay || 0);
+  const o = audio.createOscillator(), g = audio.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(f1, t);
+  o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g); g.connect(audio.destination);
+  o.start(t); o.stop(t + dur + 0.02);
+}
+
+function noise(dur, freq, vol) {
+  if (!audio || muted) return;
+  const t = audio.currentTime;
+  const src = audio.createBufferSource(), filt = audio.createBiquadFilter(), g = audio.createGain();
+  src.buffer = noiseBuf;
+  filt.type = 'lowpass';
+  filt.frequency.value = freq;
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  src.connect(filt); filt.connect(g); g.connect(audio.destination);
+  src.start(t); src.stop(t + dur);
+}
+
+const SFX = {
+  coin()  { tone(988, 990, 0.07, 'square', 0.08); tone(1319, 1320, 0.14, 'square', 0.08, 0.06); },
+  jump()  { tone(260, 680, 0.18, 'triangle', 0.22); },
+  slide() { noise(0.3, 1400, 0.25); },
+  lane()  { tone(420, 560, 0.07, 'sine', 0.14); },
+  horn()  { tone(233, 232, 0.5, 'sawtooth', 0.1); tone(293, 292, 0.5, 'sawtooth', 0.08); },
+  crash() { noise(0.55, 900, 0.6); tone(180, 40, 0.5, 'sawtooth', 0.25); },
+  start() { tone(523, 524, 0.1, 'triangle', 0.2); tone(659, 660, 0.1, 'triangle', 0.2, 0.1); tone(784, 785, 0.2, 'triangle', 0.2, 0.2); }
+};
+
+/* ================= BACKGROUND MUSIC =================
+   "Sheru Bhai Theme": a bhangra-style dhol beat, a twangy sitar-like
+   melody in the Hijaz scale and a tanpura drone. It is made live with
+   Web Audio, so it needs no music file and speeds up as you run faster. */
+const Music = { on: false, master: null, next: 0, step: 0, timer: null, drone: [] };
+const MN = m => 440 * Math.pow(2, (m - 69) / 12);
+const MELODY = [
+  81,0,79,78, 79,0,78,75, 74,0,75,78, 79,0,0,0,
+  81,0,79,78, 79,0,81,82, 81,0,79,78, 75,74,0,0,
+  86,0,84,82, 81,0,82,84, 86,0,84,82, 81,79,78,0,
+  79,78,75,74, 75,78,79,81, 79,0,78,75, 74,0,0,0
+];
+const BASS_ROOT = [38, 38, 43, 38];
+const KICK = [1,0,0,1, 0,0,1,0, 1,0,1,0, 0,1,1,0];
+const TIN  = [0,0,1,0, 1,0,0,1, 0,0,1,0, 1,0,1,1];
+// Pure Web Audio chant/stab (no speechSynthesis audio ducking)
+let lastChantAt = 0;
+function sheruChant(t) {
+  if (!audio || muted || !Music.on) return;
+  const now = performance.now();
+  if (now - lastChantAt < 9000) return;
+  lastChantAt = now;
+  // short brass/vocal-style stab on the same AudioContext graph
+  mtone(MN(50), t, 0.16, 'sawtooth', 0.12, 1400, MN(45));
+  mtone(MN(57), t + 0.09, 0.22, 'triangle', 0.14, 1900, MN(50));
+}
+
+function mtone(f, t, dur, type, vol, cutoff, glideFrom) {
+  const o = audio.createOscillator(), fl = audio.createBiquadFilter(), g = audio.createGain();
+  o.type = type;
+  if (glideFrom) {
+    o.frequency.setValueAtTime(glideFrom, t);
+    o.frequency.exponentialRampToValueAtTime(f, t + 0.06);
+  } else o.frequency.setValueAtTime(f, t);
+  fl.type = 'lowpass';
+  fl.frequency.value = cutoff;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(fl); fl.connect(g); g.connect(Music.master);
+  o.start(t); o.stop(t + dur + 0.05);
+}
+
+function mkick(t) {
+  const o = audio.createOscillator(), g = audio.createGain();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(150, t);
+  o.frequency.exponentialRampToValueAtTime(48, t + 0.16);
+  g.gain.setValueAtTime(0.9, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+  o.connect(g); g.connect(Music.master);
+  o.start(t); o.stop(t + 0.25);
+}
+
+function mnoise(t, dur, ftype, freq, q, vol) {
+  const src = audio.createBufferSource(), fl = audio.createBiquadFilter(), g = audio.createGain();
+  src.buffer = noiseBuf;
+  fl.type = ftype;
+  fl.frequency.value = freq;
+  fl.Q.value = q;
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  src.connect(fl); fl.connect(g); g.connect(Music.master);
+  src.start(t, Math.random() * 0.3, dur + 0.02);
+}
+
+function musicStep(s, t, sd) {
+  const k = s % 16, bar = Math.floor(s / 16) % 4;
+  if (KICK[k]) mkick(t);
+  if (TIN[k]) { mnoise(t, 0.07, 'bandpass', 3000, 1.5, 0.35); mtone(480, t, 0.08, 'triangle', 0.2, 2000); }
+  if (k % 2 === 0) mnoise(t, 0.03, 'highpass', 7500, 0.7, k % 4 === 2 ? 0.16 : 0.09);
+  if (k === 0 || k === 6 || k === 8 || k === 14) {
+    const note = BASS_ROOT[bar] + (k === 6 || k === 14 ? 7 : 0);
+    mtone(MN(note), t, sd * 2.5, 'triangle', 0.34, 500);
+  }
+  const n = MELODY[s];
+  if (n) {
+    const f = MN(n);
+    mtone(f, t, sd * 2.6, 'sawtooth', 0.1, f * 6, f * 0.97);
+    mtone(f * 1.005, t, sd * 2.2, 'square', 0.04, f * 3);
+  }
+}
+
+function musicTick() {
+  if (!audio || !Music.on) return;
+  const sp = Math.min(1, Math.max(0, (speed - START_SPEED) / (MAX_SPEED - START_SPEED)));
+  const sd = 60 / (118 + 26 * sp) / 4;
+  if (Music.next < audio.currentTime - 0.3) Music.next = audio.currentTime + 0.05;
+  while (Music.next < audio.currentTime + 0.14) {
+    const idx = Music.step % 64;
+    if ((idx === 0 || idx === 32) && Math.floor(Music.step / 64) % 2 === 0) {
+      sheruChant(Music.next);
+    }
+    musicStep(idx, Music.next, sd);
+    Music.next += sd;
+    Music.step++;
+  }
+
+}
+
+function musicStart() {
+  if (!audio || muted || Music.on) return;
+  try {
+    Music.on = true;
+    const now = audio.currentTime;
+    Music.master = audio.createGain();
+    Music.master.gain.setValueAtTime(0.0001, now);
+    Music.master.gain.linearRampToValueAtTime(0.5, now + 0.3);
+    Music.master.connect(audio.destination);
+    Music.drone = [];
+    for (const m of [50, 57]) {                  // tanpura-like drone on D and A
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.type = 'sine';
+      o.frequency.value = MN(m);
+      g.gain.value = 0.06;
+      o.connect(g); g.connect(Music.master);
+      o.start();
+      Music.drone.push(o);
+    }
+    Music.next = now + 0.08;
+    Music.step = 0;
+    Music.timer = setInterval(musicTick, 30);
+  } catch (e) { Music.on = false; }
+}
+
+function musicStop() {
+  if (!Music.on) return;
+  Music.on = false;
+  clearInterval(Music.timer);
+  const m = Music.master, d = Music.drone;
+  Music.master = null; Music.drone = [];
+  try {
+    m.gain.cancelScheduledValues(audio.currentTime);
+    m.gain.setTargetAtTime(0, audio.currentTime, 0.08);
+  } catch (e) {}
+  setTimeout(() => {
+    d.forEach(o => { try { o.stop(); } catch (e) {} });
+    try { m.disconnect(); } catch (e) {}
+  }, 600);
+}
+
+/* ================= GAME STATE ================= */
+let state = 'menu';                // menu | play | pause | over
+let player, obstacles, coinList, rows, dist, speed, coins, score;
+let nextRow, safeLane, trainEnd;
+let runPhase = 0, clock = 0, shake = 0;
+  let diff = 0, particles = [], bannerText = '', bannerTimer = 0;
+
+  let magnetTimer = 0, magnetList = [];
+let boardTimer = 0, boardList = [], boardInvuln = 0;
+
+  const MISSION_POOL = [
+  { type: 'coins', base: 65, step: 35, reward: 25, label: 'COINS' },
+  { type: 'dist',  base: 750, step: 450, reward: 30, label: 'METERS' },
+  { type: 'roof',  base: 30, step: 20, reward: 35, label: 'ROOF COINS' }
+];
+let missionIdx = 0, mission = makeMission(0);
+function makeMission(i) {
+  const m = MISSION_POOL[i % MISSION_POOL.length];
+  const tier = Math.floor(i / MISSION_POOL.length);
+  return { type: m.type, label: m.label, target: m.base + tier * m.step, progress: 0, done: i, reward: m.reward };
+}
+  const MISSION_SAVE_KEY = 'sheru_rush_mission_v1';
+function saveMission() {
+  try {
+    localStorage.setItem(MISSION_SAVE_KEY, JSON.stringify({
+      idx: missionIdx,
+      type: mission.type,
+      progress: mission.progress
+    }));
+  } catch (e) {}
+}
+function loadMission() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(MISSION_SAVE_KEY) || 'null');
+    if (!raw || typeof raw.idx !== 'number') return;
+    missionIdx = Math.max(0, raw.idx);
+    mission = makeMission(missionIdx);
+    if (raw.type === mission.type && typeof raw.progress === 'number') {
+      mission.progress = Math.max(0, Math.min(mission.target - 0.01, raw.progress));
+    }
+  } catch (e) {}
+}
+loadMission();
+const OUTFITS = [
+  { id:'royal',   name:'Royal Sheru',    price:0,    coat:'#8c1c32', pagri:'#ff7a00', pagri2:'#ff9d1c', scarf:'#ff7a00', trim:'#ffd23f' },
+  { id:'neon',    name:'Neon Street',    price:250,  coat:'#0f2942', pagri:'#00e5ff', pagri2:'#7ef9ff', scarf:'#00ffa3', trim:'#7ef9ff' },
+  { id:'crimson', name:'Crimson King',   price:500,  coat:'#3b0912', pagri:'#ff2e55', pagri2:'#ff6b81', scarf:'#ff9f1c', trim:'#ffe66d' },
+  { id:'emerald', name:'Emerald Nawabi', price:800,  coat:'#0d3b2e', pagri:'#2ec4b6', pagri2:'#6fffe9', scarf:'#cbf3f0', trim:'#ffd166' },
+  { id:'gold',    name:'Gold Maharaja',  price:1200, coat:'#2b2108', pagri:'#f5b700', pagri2:'#ffe66d', scarf:'#ffe66d', trim:'#fff3b0' },
+  { id:'shadow',  name:'Shadow Ninja',   price:1600, coat:'#161822', pagri:'#2b2d42', pagri2:'#4a4e69', scarf:'#ef233c', trim:'#8d99ae' },
+  { id:'cyber',   name:'Cyber Punk',     price:2200, coat:'#240046', pagri:'#ff007f', pagri2:'#ff5ca8', scarf:'#00f5d4', trim:'#fee440' },
+  { id:'desert',  name:'Desert Rider',   price:2800, coat:'#7f4f24', pagri:'#ddb892', pagri2:'#f3d5b5', scarf:'#e63946', trim:'#f1faee' },
+  { id:'frost',   name:'Frost Sultan',   price:3500, coat:'#1d3557', pagri:'#a8dadc', pagri2:'#d8f3dc', scarf:'#e0fbfc', trim:'#90e0ef' },
+  { id:'legend',  name:'Legend Sheru',   price:5000, coat:'#14111f', pagri:'#ffbe0b', pagri2:'#ffd166', scarf:'#fb5607', trim:'#ff006e' }
+];
+let totalCoins = load('sheru_total_coins');
+let wardrobe = { owned: ['royal'], equipped: 'royal' };
+try {
+  const rw = JSON.parse(localStorage.getItem('sheru_wardrobe_v1') || 'null');
+  if (rw && Array.isArray(rw.owned)) wardrobe = rw;
+} catch (e) {}
+function saveWardrobe() {
+  try { localStorage.setItem('sheru_wardrobe_v1', JSON.stringify(wardrobe)); } catch (e) {}
+}
+function getOutfit() { return OUTFITS.find(o => o.id === wardrobe.equipped) || OUTFITS[0]; }
+function openWardrobe() {
+  const box = $('wardrobeMsg');
+  if (box) box.style.display = 'none';
+  renderWardrobeModal();
+  $('wardrobeModal').style.display = 'block';
+}
+
+  function closeWardrobe() { $('wardrobeModal').style.display = 'none'; }
+function buyOrEquipOutfit(id) {
+  const item = OUTFITS.find(o => o.id === id);
+  if (!item) return;
+  if (!wardrobe.owned.includes(id)) {
+    if (totalCoins < item.price) {
+      const box = $('wardrobeMsg');
+      if (box) {
+        box.textContent = `Coin nahi hain! ${item.price} coins chahiye (abhi ${totalCoins} hain).`;
+        box.style.display = 'block';
+      }
+      return;
+    }
+
+    totalCoins -= item.price;
+    save('sheru_total_coins', totalCoins);
+    wardrobe.owned.push(id);
+  }
+  wardrobe.equipped = id;
+  saveWardrobe();
+  if ($('lobbyCoins')) $('lobbyCoins').textContent = 'COINS ' + totalCoins;
+  renderWardrobeModal();
+}
+function renderWardrobeModal() {
+  if ($('wCoins')) $('wCoins').textContent = totalCoins;
+  const grid = $('wardrobeGrid');
+  if (!grid) return;
+  grid.innerHTML = OUTFITS.map(o => {
+    const owned = wardrobe.owned.includes(o.id);
+    const active = wardrobe.equipped === o.id;
+    const label = active ? 'EQUIPPED' : owned ? 'EQUIP' : 'BUY ' + o.price;
+    return `<div style="background:#1e2942;border:2px solid ${active ? o.trim : 'transparent'};border-radius:12px;padding:10px;">
+      <div style="display:flex;gap:6px;margin-bottom:6px;">
+        <span style="width:18px;height:18px;border-radius:50%;background:${o.coat};"></span>
+        <span style="width:18px;height:18px;border-radius:50%;background:${o.pagri};"></span>
+        <span style="width:18px;height:18px;border-radius:50%;background:${o.scarf};"></span>
+      </div>
+      <div style="font-weight:800;font-size:13px;">${o.name}</div>
+      <button type="button" style="margin-top:8px;width:100%;padding:6px;border:0;border-radius:8px;font-weight:800;background:${active ? o.trim : '#ffe066'};color:#111;" onclick="buyOrEquipOutfit('${o.id}')">${label}</button>
+    </div>`;
+  }).join('');
+}
+
+function syncMissionPill() {
+  
+
+  $('missionPill').textContent = `M#${mission.done + 1}: ${Math.floor(mission.progress)}/${mission.target} ${mission.label}`;
+}
+
+
+let lastScore = -1, lastCoins = -1, lastBest = -1;
+
+function reset() {
+  player = { lane: 1, x: 0, y: 0, vy: 0, grounded: true, gy: 0, slide: 0, slideQueued: false, jumpBuffer: 0 };
+  obstacles = [];
+    magnetList = []; magnetTimer = 0;
+  boardList = []; boardTimer = 0; boardInvuln = 0;
+if ($('boardPill')) $('boardPill').style.display = 'none';
+
+    if ($('magnetPill')) { $('magnetPill').style.display = 'none'; $('magnetPill').classList.remove('warn'); }
+
+  coinList = [];
+  particles = []; bannerText = ''; bannerTimer = 0;
+
+  rows = [];
+  dist = 0; speed = START_SPEED; coins = 0; score = 0;
+  nextRow = 45; safeLane = 1; trainEnd = [0, 0, 0];
+  camX = 0; camLift = 0; camY = camBase; shake = 0;
+  for (let i = 0; i < 6; i++) coinList.push({ d: 12 + i * 2.2, lane: 1, y: 0.9 });
+  fillTrack();
+  updateHUD(true);
+  syncMissionPill();
+}
+
+const laneX = lane => (lane - 1) * LANE_W;
+
+/* ---- Track generator: there is always one fair path through ---- */
+function addObs(o) { o.pd = o.d; obstacles.push(o); }
+
+// can a moving train use this lane without ever crossing the safe path?
+function laneClearFor(lane, d, len, v) {
+  const travel = v * Math.max(0, d - dist) / (speed + 1);
+  const lo = d - travel - 12, hi = d + len + 12;
+  const hitObs = obstacles.some(o => o.lane === lane && !(o.d + o.len < lo || o.d > hi));
+  const hitRow = rows.some(r => r.lane === lane && r.d >= lo && r.d <= hi);
+  return !hitObs && !hitRow;
+}
+
+
+function addTrain(lane, d) {
+  const len = 14 + Math.floor(Math.random() * 3) * 7;
+  let v = 0;
+  const clash = obstacles.some(o => o.type === 'train' && o.lane === lane && Math.abs(o.d - d) < o.len + len + 16);
+  if (!clash && Math.random() < Math.min(0.88, 0.35 + diff * 0.53)) {
+const tryV = 7 + diff * 6 + Math.random() * (5 + diff * 4);
+
+      if (laneClearFor(lane, d, len, tryV)) v = tryV;
+  }
+
+  addObs({ type: 'train', lane, d, len, v, color: Math.floor(Math.random() * 4) });
+    trainEnd[lane] = Math.max(trainEnd[lane] || 0, d + len);
+
+
+  // parked trains get a ramp, so you can run along the roof
+  if (!v && Math.random() < 0.75) {
+    addObs({ type: 'ramp', lane, d: d - RAMP_LEN, len: RAMP_LEN + 0.05 });
+    for (let k = 1; k <= 3; k++) coinList.push({ d: d - RAMP_LEN + k * 1.9, lane, y: TRAIN_H * (k * 1.9 / RAMP_LEN) + 0.9 });
+    for (let cd = d + 1.5; cd < d + len - 1; cd += 2.2) coinList.push({ d: cd, lane, y: TRAIN_H + 0.9 });
+  }
+}
+
+function fillTrack() {
+  while (nextRow < dist + FAR + 10) {
+    const d = nextRow;
+    const gap = (7.5 - diff * 2.2) + speed * (0.72 - diff * 0.14) + Math.random() * (5 - diff * 2);
+
+    const prev = safeLane;
+
+    // the safe lane moves at most one step, and only into a lane with no train
+    // (a train must have fully ended before the previous row, so switching right after it is always safe)
+    const prevD = rows.length ? rows[rows.length - 1].d : 0;
+    const options = [prev - 1, prev, prev + 1].filter(l => l >= 0 && l <= 2 && (l === prev || trainEnd[l] < prevD - 1));
+    safeLane = options[Math.floor(Math.random() * options.length)];
+    rows.push({ d, lane: safeLane });
+    if (rows.length > 40) rows.shift();
+
+    for (let lane = 0; lane < 3; lane++) {
+        if (trainEnd[lane] + 12 > d) continue;       // a train is still here
+      const r = Math.random();
+      if (lane === safeLane || lane === prev) {          // never a train on the safe path
+        if (r < 0.34) addObs({ type: 'low', lane, d, len: 0.3 });
+        else if (r < 0.66) addObs({ type: 'high', lane, d, len: 0.3 });
+      } else if (r < 0.6) {
+        addTrain(lane, d);
+      } else if (r < 0.75) {
+        addObs({ type: 'low', lane, d, len: 0.3 });
+      } else if (r < 0.9) {
+        addObs({ type: 'high', lane, d, len: 0.3 });
+      }
+    }
+
+    // coins lead the way along the safe lane
+    const hasLow = obstacles.some(o => o.type === 'low' && o.lane === safeLane && o.d === d);
+    const count = 3 + Math.floor(Math.random() * 3);
+    for (let i = count; i >= 1; i--) {
+      const cd = d - 2 - i * 1.8;
+      if (cd > d - gap * 0.7) coinList.push({ d: cd, lane: safeLane, y: 0.9 });
+    }
+    if (hasLow) {
+      for (let k = -1; k <= 1; k++) coinList.push({ d: d + k * 1.6, lane: safeLane, y: 2.4 - Math.abs(k) * 0.6 });
+    }
+        if (Math.random() < 0.10) magnetList.push({ d: d - 4, lane: safeLane, y: 1.1 });
+    if (Math.random() < 0.02) boardList.push({ d: d + 3, lane: safeLane, y: 1.0 });
+
+  if (typeof saveMission === 'function') saveMission();
+
+
+    nextRow += gap;
+  }
+}
+
+/* ================= CONTROLS ================= */
+function moveLane(dir) {
+  if (state !== 'play') return;
+  const n = Math.max(0, Math.min(2, player.lane + dir));
+  if (n !== player.lane) { player.lane = n; SFX.lane(); }
+}
+function jump() {
+  if (state !== 'play') return;
+  if (player.grounded) {
+    player.vy = JUMP_V; player.y += 0.02; player.grounded = false; player.slide = 0; player.slideQueued = false;
+    SFX.jump();
+  } else {
+    player.jumpBuffer = 0.15;          // remember an early swipe
+  }
+}
+function slide() {
+  if (state !== 'play') return;
+  player.jumpBuffer = 0;
+  if (!player.grounded) {              // dive down, then slide
+    player.vy = -20; player.slideQueued = true;
+  } else {
+    player.slide = SLIDE_TIME; SFX.slide();
+  }
+}
+
+let swipe = null;
+canvas.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  initAudio();
+  swipe = { x: e.clientX, y: e.clientY, id: e.pointerId, done: false };
+  try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+});
+function checkSwipe(e) {
+  if (!swipe || swipe.done || e.pointerId !== swipe.id) return;
+  const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+  swipe.done = true;
+  if (Math.abs(dx) > Math.abs(dy)) moveLane(dx > 0 ? 1 : -1);
+  else if (dy < 0) jump();
+  else slide();
+}
+canvas.addEventListener('pointermove', checkSwipe);
+canvas.addEventListener('pointerup', e => { checkSwipe(e); swipe = null; });
+canvas.addEventListener('pointercancel', () => { swipe = null; });
+document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+document.addEventListener('contextmenu', e => e.preventDefault());
+
+window.addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', ' ', 'enter'].includes(k)) e.preventDefault();
+  if (e.repeat) return;
+  initAudio();
+  if (state === 'menu' || state === 'over') {
+    if (k === 'enter' || k === ' ') startGame();
+    return;
+  }
+  if (k === 'p' || k === 'escape') { state === 'play' ? pauseGame() : resumeGame(); return; }
+  if (k === 'arrowleft' || k === 'a') moveLane(-1);
+  else if (k === 'arrowright' || k === 'd') moveLane(1);
+  else if (k === 'arrowup' || k === 'w' || k === ' ') jump();
+  else if (k === 'arrowdown' || k === 's') slide();
+});
+
+/* ================= SCREENS ================= */
+function show(id) {
+  ['startScreen', 'pauseScreen', 'overScreen'].forEach(s => $(s).classList.toggle('show', s === id));
+  document.body.classList.toggle('in-lobby', id === 'startScreen');
+  const isLobby = id === 'startScreen';
+const hudEl = document.getElementById('hud');
+const mpEl = document.getElementById('missionPill');
+if (hudEl) hudEl.style.display = isLobby ? 'none' : '';
+if (mpEl) mpEl.style.display = isLobby ? 'none' : '';
+
+  if (id === 'startScreen') {
+    const lb = $('lobbyBest'), lc = $('lobbyCoins');
+    if (lb) lb.textContent = 'BEST ' + best;
+    if (lc) lc.textContent = 'COINS ' + totalCoins;
+
+  }
+}
+
+function startGame() {
+  const hudEl = document.getElementById('hud');
+const mpEl = document.getElementById('missionPill');
+if (hudEl) hudEl.style.display = '';
+if (mpEl) mpEl.style.display = '';
+
+  initAudio();
+  musicStop();
+  reset();
+  state = 'play';
+  show(null);
+  if (document.activeElement) document.activeElement.blur();
+  SFX.start();
+  musicStart();
+}
+function pauseGame() { if (state === 'play') { state = 'pause'; show('pauseScreen'); musicStop(); } }
+function resumeGame() { if (state === 'pause') { initAudio(); state = 'play'; show(null); musicStart(); } }
+function hitObstacle(reason) {
+  if (boardTimer > 0 || boardInvuln > 0) {
+    boardTimer = 0;
+    boardInvuln = 1.1;
+    shake = 0.22;
+    player.vy = Math.max(player.vy, 9.5);
+    player.grounded = false;
+    SFX.crash();
+    spawnBurst(player.x, player.y + 0.6, PZ, '#4deeea', 18, 3.8);
+    bannerText = '🛹 BOARD SAVED!'; bannerTimer = 1.2;
+    return;
+  }
+  return gameOver(reason);
+}
+
+function gameOver(reason) {
+  state = 'over';
+  shake = 0.35;
+  musicStop();
+  SFX.crash();
+    if (player) spawnBurst(player.x, player.y + 1.1, PZ, '#ff7a00', 22, 4.2);
+
+  if (navigator.vibrate) { try { navigator.vibrate(150); } catch (e) {} }
+  const isNew = score > best;
+  if (isNew) { best = score; save('sheru_best', best); }
+  save('sheru_total_coins', totalCoins);
+
+  updateHUD(true);
+  $('reason').textContent = reason;
+  $('finalScore').textContent = score;
+  $('finalInfo').textContent = (isNew ? '🏆 NEW BEST!' : 'Best: ' + best) + '  •  Coins: ' + coins;
+  show('overScreen');
+}
+
+$('startBtn').onclick = startGame;
+$('restartBtn').onclick = startGame;
+$('lobbyBtn').onclick = () => {
+  musicStop();
+  reset();
+  state = 'menu';
+  show('startScreen');
+};
+
+  const onHideSave = () => {
+  if (typeof saveMission === 'function') saveMission();
+};
+window.addEventListener('pagehide', onHideSave);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) onHideSave();
+});
+
+  const drawer = $('lobbyDrawer');
+function toggleDrawer(html) {
+  const same = drawer.dataset.mode === html && drawer.classList.contains('open');
+  drawer.classList.toggle('open', !same);
+  drawer.dataset.mode = html;
+  if (!same) drawer.innerHTML = html;
+}
+$('missionBtn').onclick = () => toggleDrawer(
+  `<b>Active Mission:</b> ${Math.floor(mission.progress)}/${mission.target} ${mission.label}<br><small>Reward: +${mission.reward} coins</small>`
+);
+$('tipsBtn').onclick = () => toggleDrawer(
+  `Swipe ⬅️➡️ lane • ⬆️ jump • ⬇️ slide<br>Sirf <b>ramp</b> se train roof par jao • <b>Magnet</b> pill 10s chalega.`
+);
+
+$('resumeBtn').onclick = resumeGame;
+$('pauseBtn').onclick = () => { state === 'pause' ? resumeGame() : pauseGame(); };
+$('muteBtn').textContent = muted ? '🔇' : '🔊';
+$('muteBtn').onclick = () => {
+  initAudio();
+  muted = !muted;
+  save('sheru_muted', muted ? 1 : 0);
+  $('muteBtn').textContent = muted ? '🔇' : '🔊';
+  $('muteBtn').blur();
+  if (muted) musicStop(); else if (state === 'play') musicStart();
+};
+document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });
+
+function updateHUD(force) {
+  const b = Math.max(best, score);
+  const showCoins = state === 'menu' ? totalCoins : coins;
+  if (force || score !== lastScore) { $('score').textContent = score; lastScore = score; }
+  if (force || showCoins !== lastCoins) { $('coins').textContent = showCoins; lastCoins = showCoins; }
+  if (force || b !== lastBest) { $('best').textContent = b; lastBest = b; }
+}
+
+/* ================= UPDATE ================= */
+// how high is the floor under Sheru Bhai? (ramps rise, parked trains have a roof)
+  function spawnBurst(x, y, z, color, count = 10, spread = 2.6) {
+  for (let i = 0; i < count; i++) {
+    const a = (Math.PI * 2 * i) / count + Math.random() * 0.5;
+    const spd = (0.8 + Math.random() * 1.6) * spread;
+    particles.push({
+      x, y, z,
+      vx: Math.cos(a) * spd,
+      vy: 1.5 + Math.random() * 3.5,
+      vz: (Math.random() - 0.5) * spd,
+      life: 0.35 + Math.random() * 0.25,
+      maxLife: 0.6,
+      color
+    });
+  }
+}
+
+function groundHeight() {
+  let g = 0;
+  for (const o of obstacles) {
+    if (o.type === 'ramp') {
+      if (dist < o.d || dist > o.d + o.len) continue;
+      if (Math.abs(laneX(o.lane) - player.x) > 1.05) continue;
+      g = Math.max(g, Math.min(TRAIN_H, TRAIN_H * (dist - o.d) / RAMP_LEN));
+    } else if (o.type === 'train' && !o.v) {
+      if (dist < o.d || dist > o.d + o.len) continue;
+      if (Math.abs(laneX(o.lane) - player.x) > 1.05) continue;
+      if (player.y >= ROOF_MIN) g = Math.max(g, TRAIN_H);
+    }
+  }
+  return g;
+}
+
+function update(dt) {
+  const prevDist = dist;
+  const tier = score < 4000 ? 0 : score < 8000 ? 1 : score < 10000 ? 2 : 3;
+diff = Math.min(1.45, score / 8000 + tier * 0.12);
+
+    if (bannerTimer > 0) bannerTimer = Math.max(0, bannerTimer - dt);
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.life -= dt;
+    if (p.life <= 0) { particles.splice(i, 1); continue; }
+    p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+    p.vy -= 12 * dt;
+  }
+
+const dynMaxSpeed = Math.min(MAX_SPEED, 28) + tier * 3.2 + Math.max(0, (score - 10000) / 6000) * 2.5;
+speed = Math.min(dynMaxSpeed, speed + dt * Math.min(ACCEL, 3.6 + tier * 0.45));
+
+    dist += speed * dt;
+  runPhase += dt * (7 + speed * 0.14);
+
+  // moving trains drive towards us
+  for (const o of obstacles) { o.pd = o.d; if (o.v) o.d -= o.v * dt; }
+
+  // lane change
+  const tx = laneX(player.lane);
+  const step = 14 * dt;
+  player.x += Math.max(-step, Math.min(step, tx - player.x));
+  camX = player.x * 0.42;
+
+  // jumping, falling and standing on ramps / roofs
+  const gy = groundHeight();
+  player.gy = gy;
+  if (player.grounded) {
+    if (gy < player.y - 0.08) { player.grounded = false; player.vy = 0; }   // ran off the end of a roof
+    else player.y = gy;
+  }
+  if (!player.grounded) {
+    player.vy -= GRAVITY * dt;
+    player.y += player.vy * dt;
+    if (player.y <= gy && player.vy <= 0) {
+      player.y = gy; player.vy = 0; player.grounded = true;
+      if (player.slideQueued) { player.slideQueued = false; player.slide = SLIDE_TIME; SFX.slide(); }
+      else if (player.jumpBuffer > 0) { player.jumpBuffer = 0; jump(); }
+    } else if (player.y < gy) player.y = gy;
+  }
+  if (player.jumpBuffer > 0) player.jumpBuffer -= dt;
+  if (player.slide > 0) player.slide -= dt;
+
+  camLift += (gy * 0.6 - camLift) * Math.min(1, dt * 6);
+  camY = camBase + camLift;
+
+  const bottom = player.y;
+  const top = player.y + (player.slide > 0 ? 1.1 : 2.3);
+
+  // obstacle collisions (checks the whole distance moved this frame)
+  const pLo = prevDist - 0.35, pHi = dist + 0.35;
+  for (const o of obstacles) {
+    if (o.type === 'ramp') continue;
+    const lo = Math.min(o.pd, o.d), hi = Math.max(o.pd, o.d) + o.len;
+    if (hi < pLo || lo > pHi) continue;
+    if (Math.abs(laneX(o.lane) - player.x) > 1.15) continue;
+    if (o.type === 'train') {
+      if (bottom < ROOF_MIN - 0.4) {
+        return hitObstacle(o.v ? 'A moving train hit Sheru Bhai!' : 'Sheru Bhai ran into a train!');
+      } else if (player.y >= ROOF_MIN && player.vy <= 0) {
+        player.y = TRAIN_H;
+        player.vy = 0;
+        player.grounded = true;
+      }
+
+
+    } else if (o.type === 'low' && bottom < 0.85) return hitObstacle('Tripped on a low barrier. Swipe up to jump!');
+    else if (o.type === 'high' && top > 1.45 && bottom < 2.8) return hitObstacle('Bumped a high barrier. Swipe down to slide!');
+  }
+
+  // horn warning from a moving train in your lane
+  for (const o of obstacles) {
+    if (o.v && !o.horned && o.lane === player.lane && o.d - dist < 70 && o.d > dist) { o.horned = true; SFX.horn(); }
+  }
+  const mp = $('magnetPill'), mt = $('magnetTime');
+  if (magnetTimer > 0) {
+    magnetTimer = Math.max(0, magnetTimer - dt);
+    for (const c of coinList) {
+      if (Math.abs(c.d - dist) < 18) { c.d += (dist - c.d) * Math.min(1, dt * 12); c.lane = player.lane; }
+    }
+  }
+  if (mp && mt) {
+    if (magnetTimer > 0) {
+      mp.style.display = 'block';
+      mt.textContent = magnetTimer.toFixed(1) + 's';
+      mp.classList.toggle('warn', magnetTimer <= 2.5);
+    } else {
+      mp.style.display = 'none';
+      mp.classList.remove('warn');
+    }
+  }
+
+    for (let i = magnetList.length - 1; i >= 0; i--) {
+    const m = magnetList[i];
+    const hitZ = m.d <= dist + 0.7 && m.d >= prevDist - 0.7;
+    const hitX = Math.abs(laneX(m.lane) - player.x) <= 0.85;
+    const hitY = Math.abs(m.y - (player.y + 1.1)) <= 1.25;
+    if (hitZ && hitX && hitY) {
+      magnetTimer = 10;
+      magnetList.splice(i, 1);
+      SFX.lane();
+            spawnBurst(laneX(m.lane), m.y, PZ, '#ff5c5c', 14, 3.2);
+      bannerText = '🧲 MAGNET 10s!'; bannerTimer = 1.3;
+
+    }
+  }
+if (boardInvuln > 0) boardInvuln = Math.max(0, boardInvuln - dt);
+if (boardTimer > 0) boardTimer = Math.max(0, boardTimer - dt);
+const bp = $('boardPill'), bt = $('boardTime');
+if (bp && bt) {
+  if (boardTimer > 0) {
+    bp.style.display = 'block';
+    bt.textContent = boardTimer.toFixed(1) + 's';
+  } else {
+    bp.style.display = 'none';
+  }
+}
+for (let i = boardList.length - 1; i >= 0; i--) {
+  const b = boardList[i];
+  const hitZ = b.d <= dist + 0.7 && b.d >= prevDist - 0.7;
+  const hitX = Math.abs(laneX(b.lane) - player.x) <= 0.85;
+  const hitY = Math.abs(b.y - (player.y + 1.1)) <= 1.25;
+  if (hitZ && hitX && hitY) {
+    boardTimer = 14;
+    boardList.splice(i, 1);
+    SFX.start();
+    spawnBurst(laneX(b.lane), b.y, PZ, '#4deeea', 14, 3.2);
+    bannerText = '🛹 HOVERBOARD 14s!'; bannerTimer = 1.3;
+  }
+}
+
+  // coins
+  for (const c of coinList) {
+    if (c.got || c.d > dist + 0.6 || c.d < prevDist - 0.6) continue;
+    if (Math.abs(laneX(c.lane) - player.x) > 1) continue;
+    if (c.y < bottom - 0.5 || c.y > top + 0.4) continue;
+    c.got = true;
+    coins++;
+  totalCoins++;
+  save('sheru_total_coins', totalCoins);
+
+    if (mission.type === 'coins' || mission.type === 'coin') mission.progress++;
+if (mission.type === 'roof' && player.y >= ROOF_MIN) mission.progress++;
+
+
+
+  if (mission.progress >= mission.target) {
+    coins += mission.reward;
+    totalCoins += mission.reward;
+    save('sheru_total_coins', totalCoins);
+    missionIdx++;
+
+    mission = makeMission(missionIdx);
+  if (typeof saveMission === 'function') saveMission();
+
+
+
+    SFX.start();
+        bannerText = `MISSION +${mission.reward} COINS!`; bannerTimer = 1.8;
+
+  }
+  syncMissionPill();
+
+
+    SFX.coin();
+        
+  }
+
+  obstacles = obstacles.filter(o => o.d + o.len > dist - PZ);
+  boardList = boardList.filter(b => b.d > dist - PZ);
+
+  coinList = coinList.filter(c => !c.got && c.d > dist - PZ);
+  fillTrack();
+  const prevScore = score;
+score = Math.floor(dist) + coins * 10;
+if (mission.type === 'dist') {
+  mission.progress += Math.max(0, score - prevScore);
+  syncMissionPill();
+}
+
+
+
+
+
+
+  updateHUD(false);
+}
+
+/* ================= 3D DRAWING HELPERS ================= */
+const px = (x, z) => W / 2 + (x - camX) * F / z;
+const py = (y, z) => horizon + (camY - y) * F / z;
+
+// flat list of world points: x,y,z, x,y,z, ...
+function poly(color, p) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(px(p[0], p[2]), py(p[1], p[2]));
+  for (let i = 3; i < p.length; i += 3) ctx.lineTo(px(p[i], p[i + 2]), py(p[i + 1], p[i + 2]));
+  ctx.closePath();
+  ctx.fill();
+}
+const floor = (color, x1, x2, z1, z2, y) => poly(color, [x1, y, z1, x2, y, z1, x2, y, z2, x1, y, z2]);
+const front = (color, x1, x2, y1, y2, z) => poly(color, [x1, y1, z, x2, y1, z, x2, y2, z, x1, y2, z]);
+const side  = (color, x, y1, y2, z1, z2) => poly(color, [x, y1, z1, x, y1, z2, x, y2, z2, x, y2, z1]);
+
+function glow(x, y, z, r, alpha) {                  // soft light at a world point
+  const s = r * F / z;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(glowSprite, px(x, z) - s, py(y, z) - s, s * 2, s * 2);
+  ctx.restore();
+}
+
+/* ================= SCENERY ================= */
+function drawSky() {
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(-20, -20, W + 40, horizon + 21);
+  ctx.fillStyle = sunGlow;
+  ctx.fillRect(-20, -20, W + 40, horizon + 21);
+  ctx.fillStyle = '#fff1b8';
+  ctx.beginPath(); ctx.arc(sunX, sunY, sunR, 0, Math.PI * 2); ctx.fill();
+
+  ctx.fillStyle = 'rgba(255,255,255,.75)';
+  for (const c of clouds) {
+    const x = ((c.x + clock * 6 * c.s) % (W + 240)) - 120;
+    oval(x, c.y, 38 * c.s, 11 * c.s);
+    oval(x + 22 * c.s, c.y - 6 * c.s, 26 * c.s, 11 * c.s);
+    oval(x - 24 * c.s, c.y - 3 * c.s, 24 * c.s, 9 * c.s);
+  }
+
+  const shift = -camX * 3;
+  ctx.fillStyle = '#7d8fc4';
+  for (const b of skyline) ctx.fillRect(b.x + shift, horizon - b.h, b.w, b.h + 1);
+  ctx.fillStyle = '#ffe7a0';
+  for (const b of skyline) {
+    for (let y = horizon - b.h + 5; y < horizon - 6; y += 9) ctx.fillRect(b.x + shift + 5, y, 3, 3);
+  }
+}
+
+function drawGround() {
+  ctx.fillStyle = '#6f665e';
+  ctx.fillRect(-20, horizon, W + 40, H - horizon + 20);
+  floor('#80756b', -3.1, 3.1, NEAR, FAR, 0);
+
+  // wooden sleepers, moving toward the camera
+  const gap = 1.3;
+  const offset = gap - (dist % gap);
+  for (let i = 60; i >= 0; i--) {
+    const z = NEAR + offset + i * gap;
+    for (let lane = 0; lane < 3; lane++) {
+      const x = laneX(lane);
+      floor('#6b4326', x - 0.88, x + 0.88, z, z + 0.45, 0);
+      if (z < 30) front('#46290f', x - 0.88, x + 0.88, -0.1, 0, z);
+    }
+  }
+  // steel rails
+  for (let lane = 0; lane < 3; lane++) {
+    const x = laneX(lane);
+    for (const r of [-0.55, 0.55]) {
+      floor('#4a4f57', x + r - 0.08, x + r + 0.08, NEAR, FAR, 0.03);
+      floor('#d7dde6', x + r - 0.04, x + r + 0.04, NEAR, FAR, 0.08);
+    }
+  }
+  // platforms with yellow safety lines
+  for (const s of [-1, 1]) {
+    floor('#b9b4ab', s * 3.1, s * 7.5, NEAR, FAR, 0.35);
+    side('#8b857c', s * 3.1, 0, 0.35, NEAR, FAR);
+    floor('#ffd21f', s * 3.15, s * 3.45, NEAR, FAR, 0.36);
+    const tg = 4, to = tg - (dist % tg);
+    for (let z = NEAR + to; z < 60; z += tg) floor('#9b958c', s * 3.45, s * 7.5, z, z + 0.08, 0.36);
+  }
+}
+
+const BUILDING_COLORS = [
+  ['#c8674f', '#9d4c3a'], ['#4f8fa8', '#386b80'], ['#d9a441', '#a97d2c'],
+  ['#8a6fb0', '#675187'], ['#5f9c6c', '#457551'], ['#d7d0c2', '#a9a294']
+];
+
+function drawBuildings() {
+  const gap = 11;
+  const first = Math.floor((dist - PZ) / gap);
+  for (let i = first + 12; i >= first; i--) {
+    for (const s of [-1, 1]) {
+      const seed = i * 2 + (s > 0 ? 1 : 0);
+      let z1 = i * gap - dist + PZ;
+      let z2 = z1 + 8.5;
+      if (z2 <= NEAR + 1) continue;
+      z1 = Math.max(z1, NEAR + 1);
+      const h = 4 + rand(seed) * 8;
+      const inner = s * (7.5 + rand(seed + 5) * 1.5);
+      const col = BUILDING_COLORS[Math.floor(rand(seed + 9) * BUILDING_COLORS.length)];
+
+      side(col[1], inner, 0.35, h, z1, z2);
+      front(col[0], inner, inner + s * 6, 0.35, h, z1);
+      side('#2e3352', inner, h, h + 0.3, z1, z2);
+      front('#3b4168', inner, inner + s * 6, h, h + 0.3, z1);
+      // shaded ground floor and a shop sign
+      side('rgba(0,0,0,.22)', inner, 0.35, 1.5, z1, z2);
+      if (z1 < 50) side(rand(seed + 3) > 0.5 ? '#ffd34d' : '#ff6f61', inner, 1.55, 1.95, z1 + 0.6, Math.min(z1 + 5.5, z2));
+
+      if (z1 < 65) {
+        for (let y = 2.4; y < h - 1; y += 1.8) {
+          for (let w = 0.8; w < 7.5; w += 2.3) {
+            const a = z1 + w, b = Math.min(a + 1.2, z2);
+            if (a < z2) side(rand(seed + y * 7 + w) > 0.6 ? '#ffe28a' : '#2d4263', inner, y, y + 1, a, b);
+          }
+          if (W > H) for (let w = 0.7; w < 5; w += 1.8) front('#2d4263', inner + s * w, inner + s * (w + 1), y, y + 1, z1);
+        }
+      }
+    }
+  }
+}
+
+// lamp posts along both platforms
+function drawPoles() {
+  const gap = 14;
+  const first = Math.floor((dist - PZ) / gap);
+  for (let i = first + 10; i >= first; i--) {
+    const z = i * gap - dist + PZ;
+    if (z < NEAR + 1 || z > FAR - 5) continue;
+    ctx.globalAlpha = z > FAR - 35 ? Math.max(0, (FAR - z) / 35) : 1;
+    for (const s of [-1, 1]) {
+      const x = s * 3.6;
+      front('#2c3148', x - 0.09, x + 0.09, 0.35, 4.8, z);
+      front('#2c3148', x - s * 1.0, x + s * 0.09, 4.6, 4.78, z);
+      front('#fff0b3', x - s * 1.1, x - s * 0.7, 4.45, 4.6, z);
+      glow(x - s * 0.9, 4.5, z, 1.5, 0.55);
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+/* ================= OBSTACLES AND COINS ================= */
+const TRAIN_COLORS = [
+  { main: '#d7372f', side: '#a92820', hi: '#e55a52', roof: '#8e9299', trim: '#ffd34d' },
+  { main: '#2467c9', side: '#1a4d99', hi: '#4a89e6', roof: '#9aa3ad', trim: '#ffffff' },
+  { main: '#1f9d6b', side: '#16754f', hi: '#3cc08a', roof: '#8e9299', trim: '#ffe27a' },
+  { main: '#ef8a1f', side: '#b86512', hi: '#ffa94d', roof: '#a3a7ad', trim: '#283049' }
+];
+
+function drawTrain(o) {
+  const c = TRAIN_COLORS[o.color];
+  const x = laneX(o.lane), x1 = x - 1.02, x2 = x + 1.02;
+
+  const cars = Math.round(o.len / 7);
+  const carLen = o.len / cars;
+
+  for (let i = cars - 1; i >= 0; i--) {
+    const start = o.d + i * carLen - dist + PZ;
+    const end = start + carLen - 0.35;
+    if (end <= NEAR) continue;
+    const z1 = Math.max(start, NEAR), z2 = Math.min(end, FAR);
+    if (z1 >= z2) continue;
+
+    floor('rgba(0,0,0,.3)', x1 - 0.15, x2 + 0.15, z1, z2, 0.1);
+
+    // the side facing the camera
+    let sx = null;
+    if (camX < x1) sx = x1; else if (camX > x2) sx = x2;
+    if (sx !== null) {
+      side('#22252d', sx, 0.1, 0.55, z1, z2);
+      side(c.side, sx, 0.55, TRAIN_H, z1, z2);
+      side(c.hi, sx, TRAIN_H - 0.3, TRAIN_H, z1, z2);                 // gloss on the top edge
+      side('rgba(0,0,0,.16)', sx, 0.55, 1.0, z1, z2);                 // dirty lower skirt
+      side(c.trim, sx, 1.15, 1.4, z1, z2);
+      for (const dz of [0.15, carLen - 1.5]) {                        // doors
+        const a = Math.max(start + dz, NEAR), b = Math.min(start + dz + 1.15, z2);
+        if (a < b) side('rgba(0,0,0,.2)', sx, 0.6, 2.9, a, b);
+      }
+      for (let w = 1.4; w < carLen - 2.6; w += 1.55) {
+        const a = Math.max(start + w, NEAR), b = Math.min(start + w + 1, z2);
+        if (a < b) {
+          side('#e9eef5', sx, 1.62, 2.72, a, b);
+          side('#2b3f63', sx, 1.72, 2.62, a + 0.04, Math.max(a + 0.05, b - 0.08));
+          side('rgba(255,255,255,.25)', sx, 2.3, 2.62, a + 0.04, Math.max(a + 0.05, b - 0.08));   // window shine
+        }
+      }
+    }
+    // roof
+    floor(c.roof, x1, x2, z1, z2, TRAIN_H);
+    floor('#c5c9cf', x - 0.5, x + 0.5, z1, z2, TRAIN_H + 0.02);
+    for (let r = 1; r < carLen - 1.5; r += 2.2) {
+      const a = Math.max(start + r, NEAR), b = Math.min(start + r + 0.9, z2);
+      if (a < b) floor('#6d727b', x - 0.32, x + 0.32, a, b, TRAIN_H + 0.05);
+    }
+    // end face
+    if (start > NEAR) {
+      front('#22252d', x1 + 0.1, x2 - 0.1, 0.1, 0.55, z1);
+      front(c.main, x1, x2, 0.55, TRAIN_H, z1);
+      front(c.hi, x1, x2, TRAIN_H - 0.3, TRAIN_H, z1);
+      front(c.roof, x1 + 0.15, x2 - 0.15, TRAIN_H, TRAIN_H + 0.22, z1);
+      front('#e9eef5', x1 + 0.18, x2 - 0.18, 1.68, 2.82, z1);
+      front('#2b3f63', x1 + 0.26, x - 0.05, 1.76, 2.74, z1);
+      front('#2b3f63', x + 0.05, x2 - 0.26, 1.76, 2.74, z1);
+      front(c.trim, x1, x2, 1.2, 1.42, z1);
+      front('#fff6b0', x1 + 0.18, x1 + 0.48, 0.75, 1.02, z1);
+      front('#fff6b0', x2 - 0.48, x2 - 0.18, 0.75, 1.02, z1);
+      front('#22252d', x - 0.3, x + 0.3, 0.3, 0.6, z1);
+      if (i === 0 && o.v) {                                           // headlights of a moving train
+        glow(x1 + 0.33, 0.9, z1, 1.2, 0.9);
+        glow(x2 - 0.33, 0.9, z1, 1.2, 0.9);
+      }
+    }
+  }
+}
+
+function drawRamp(o) {
+  const x = laneX(o.lane), x1 = x - 1.02, x2 = x + 1.02;
+
+    const start = o.d - dist + PZ, end = start + o.len;
+  const hAt = z => TRAIN_H * Math.min(1, Math.max(0, (z - start) / RAMP_LEN));
+  const za0 = Math.max(start, NEAR);
+
+  let sx = null;
+  if (camX < x1) sx = x1; else if (camX > x2) sx = x2;
+  if (sx !== null) poly('#4a4f5c', [sx, 0, za0, sx, 0, end, sx, TRAIN_H, end, sx, hAt(za0), za0]);
+
+  const N = 7;
+  for (let i = 0; i < N; i++) {
+    const za = start + o.len * i / N, zb = start + o.len * (i + 1) / N;
+    if (zb <= NEAR) continue;
+    const za2 = Math.max(za, NEAR);
+    poly(i % 2 ? '#f2c230' : '#30333d', [x1, hAt(za2), za2, x2, hAt(za2), za2, x2, hAt(zb), zb, x1, hAt(zb), zb]);
+  }
+  for (const xe of [x1, x2 - 0.1]) poly('#ffffff', [xe, hAt(za0) + 0.02, za0, xe + 0.1, hAt(za0) + 0.02, za0, xe + 0.1, TRAIN_H + 0.02, end, xe, TRAIN_H + 0.02, end]);
+}
+
+function drawLow(o, z) {
+  const x = laneX(o.lane);
+  floor('rgba(0,0,0,.3)', x - 0.95, x + 0.95, z - 0.2, z + 0.35, 0.1);
+  front('#3d4250', x - 0.8, x - 0.65, 0, 1, z);
+  front('#3d4250', x + 0.65, x + 0.8, 0, 1, z);
+front('#ffffff', x - 1.0, x + 1.0, 0.45, 1.12, z);
+for (let i = 0; i < 4; i++) {
+  const a = x - 1.0 + i * 0.5;
+  poly('#e0322b', [a, 0.45, z, a + 0.25, 0.45, z, a + 0.5, 1.12, z, a + 0.25, 1.12, z]);
+}
+floor('#f4f4f4', x - 1.0, x + 1.0, z, z + 0.18, 1.12);
+}
+
+function drawHigh(o, z) {
+
+  const x = laneX(o.lane);
+  floor('rgba(0,0,0,.25)', x - 0.95, x + 0.95, z - 0.15, z + 0.3, 0.1);
+front('#4a5060', x - 1.04, x - 0.88, 0, 3.15, z);
+front('#4a5060', x + 0.88, x + 1.04, 0, 3.15, z);
+front('#ffcc1a', x - 1.04, x + 1.04, 1.45, 2.95, z);
+
+  for (let i = 0; i < 4; i++) {
+    const a = x - 1.04 + i * 0.52;
+
+    poly('#1d1f27', [a, 1.5, z, a + 0.22, 1.5, z, a + 0.44, 1.82, z, a + 0.22, 1.82, z]);
+  }
+  // down arrow: "slide!"
+  poly('#1d1f27', [x - 0.16, 2.65, z, x + 0.16, 2.65, z, x + 0.16, 2.3, z, x + 0.38, 2.3, z,
+                   x, 1.95, z, x - 0.38, 2.3, z, x - 0.16, 2.3, z]);
+  front('#ff4136', x - 0.96, x - 0.76, 2.85, 3.08, z);
+  front('#ff4136', x + 0.76, x + 0.96, 2.85, 3.08, z);
+}
+
+function drawCoin(c, z) {
+  const s = F / z;
+  const cx = px(laneX(c.lane), z), cy = py(c.y, z);
+  const r = 0.38 * s;
+  const w = Math.max(0.15, Math.abs(Math.cos(clock * 5 + c.d * 0.6)));
+  ctx.fillStyle = 'rgba(0,0,0,.2)';
+  oval(cx, py(Math.max(0.05, c.y - 0.85), z), r * 0.8, r * 0.2);
+  ctx.fillStyle = '#c98a00'; oval(cx, cy, r * w, r);
+  ctx.fillStyle = '#ffd52e'; oval(cx, cy, r * w * 0.82, r * 0.82);
+  ctx.fillStyle = '#fff3a6'; oval(cx - r * w * 0.15, cy - r * 0.15, r * w * 0.3, r * 0.4);
+}
+
+function oval(x, y, rx, ry, c) {
+  const g = c || ctx;
+  g.beginPath();
+  g.ellipse(x, y, Math.max(0.1, rx), Math.max(0.1, ry), 0, 0, Math.PI * 2);
+  g.fill();
+}
+
+/* ================= SHERU BHAI ================= */
+// Drawn in a local space: feet at (0,0), top of the pagri near y = -100.
+function limb(g, color, width, pts) {
+  g.strokeStyle = color;
+  g.lineWidth = width;
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  g.beginPath();
+  g.moveTo(pts[0], pts[1]);
+  for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]);
+  g.stroke();
+}
+
+function shape(g, color, pts) {
+  g.fillStyle = color;
+  g.beginPath();
+  g.moveTo(pts[0], pts[1]);
+  for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]);
+  g.closePath();
+  g.fill();
+}
+
+function shoe(g, x, y, dir) {                    // khussa with a curled toe
+  g.fillStyle = '#8a4b1d';
+  oval(x, y, 6.5, 4, g);
+  g.fillStyle = '#e0a526';
+  oval(x, y - 1, 4, 1.8, g);
+  limb(g, '#8a4b1d', 2.2, [x + dir * 5, y, x + dir * 8, y - 3, x + dir * 6.5, y - 5]);
+}
+
+// the long shamla (tail) of the pagri
+function shamla(g, x, y, t, lift) {
+  const wave = Math.sin(t * 1.4) * 5, wave2 = Math.cos(t * 1.7) * 4;
+  const ex = x + 24 + wave, ey = y + 34 - lift;
+  const o = getOutfit();
+  g.fillStyle = o.scarf;
+  g.beginPath();
+  g.moveTo(x - 1, y - 3);
+  g.bezierCurveTo(x + 16, y + 2 + wave2, x + 14 + wave, y + 22 - lift, ex + 6, ey - 4);
+  g.lineTo(ex - 6, ey + 4);
+  g.bezierCurveTo(x + 2 + wave, y + 24 - lift, x + 4, y + 10 + wave2, x - 6, y + 4);
+  g.closePath();
+  g.fill();
+  limb(g, o.trim, 3, [ex + 6, ey - 4, ex - 6, ey + 4]);
+  for (let i = 0; i <= 3; i++) {
+    const fx = ex - 6 + i * 4, fy = ey + 4 - i * 2.7;
+    limb(g, o.trim, 1.2, [fx, fy, fx + 2 + wave * 0.2, fy + 6]);
+  }
+
+}
+
+function pagri(g, x, y, isFront, t) {            // (x,y) = centre of the head
+  // fan-shaped turla on top
+  const sway = Math.sin(t) * 1.5;
+  const o = getOutfit();
+  g.fillStyle = o.pagri2;
+  g.beginPath();
+  g.moveTo(x - 3, y - 17);
+  g.quadraticCurveTo(x - 14 + sway, y - 34, x + sway, y - 33);
+  g.quadraticCurveTo(x + 14 + sway, y - 34, x + 3, y - 17);
+  g.closePath();
+  g.fill();
+  for (let i = -2; i <= 2; i++) limb(g, o.trim, 0.9, [x, y - 18, x + i * 4 + sway, y - 31 + Math.abs(i)]);
+  g.fillStyle = o.pagri;
+  oval(x, y - 10, 15.5, 11, g);
+  oval(x, y - 6, 17, 6, g);
+  limb(g, '#d45500', 1.6, [x - 15, y - 9, x - 2, y - 17, x + 9, y - 18]);
+  limb(g, '#d45500', 1.6, [x - 16, y - 5, x + 2, y - 12, x + 14, y - 13]);
+  limb(g, '#ffa53d', 1.6, [x - 11, y - 4, x + 8, y - 8, x + 16, y - 7]);
+  if (isFront) {
+    g.fillStyle = o.trim; oval(x, y - 11, 3.6, 4.4, g);
+    g.fillStyle = '#1bb37a'; oval(x, y - 11, 1.7, 2.2, g);
+  }
+
+}
+
+function torso(g, isFront, lean) {
+  // kurta
+  shape(g, '#f4f1e8', [-16 + lean, -68, 16 + lean, -68, 14, -34, 17, -30, -17, -30, -14, -34]);
+  const o = getOutfit();
+  if (isFront) {
+    shape(g, o.coat, [-15, -68, -4, -68, -7, -38, -14, -37]);
+    shape(g, o.coat, [15, -68, 4, -68, 7, -38, 14, -37]);
+    limb(g, o.trim, 1.4, [-4, -68, -7, -38]);
+    limb(g, o.trim, 1.4, [4, -68, 7, -38]);
+    g.fillStyle = o.trim;
+    for (let i = 0; i < 4; i++) oval(0, -62 + i * 7, 1.4, 1.4, g);
+  } else {
+    shape(g, o.coat, [-15 + lean, -68, 15 + lean, -68, 13, -40, -13, -40]);
+    limb(g, o.trim, 1.6, [-13, -41, 13, -41]);
+    limb(g, o.trim, 1.2, [-9 + lean, -67, lean, -61, 9 + lean, -67]);
+    shape(g, o.trim, [0, -58, 5, -52, 0, -46, -5, -52]);
+    shape(g, o.coat, [0, -55, 2.5, -52, 0, -49, -2.5, -52]);
+  }
+
+  limb(g, '#1d6b73', 5, [-13, -36, 13, -36]);   // waist sash
+}
+
+function head(g, x, y, isFront, t) {
+  g.fillStyle = '#b9774a';
+  oval(x, y + 6, 5, 6, g);                       // neck
+  oval(x, y, 11, 12, g);
+  oval(x - 11, y + 1, 2.5, 3.5, g);              // ears
+  oval(x + 11, y + 1, 2.5, 3.5, g);
+  if (isFront) {
+    g.fillStyle = '#20130c';
+    oval(x - 4.5, y - 0.5, 1.7, 2, g);
+    oval(x + 4.5, y - 0.5, 1.7, 2, g);
+    limb(g, '#20130c', 1.6, [x - 8, y - 4.5, x - 2.5, y - 4]);
+    limb(g, '#20130c', 1.6, [x + 8, y - 4.5, x + 2.5, y - 4]);
+    g.beginPath(); g.fillStyle = '#20130c';
+    g.arc(x, y + 5, 7.5, 0, Math.PI); g.fill();   // beard
+  } else {
+    g.fillStyle = '#20130c';
+    oval(x, y + 2, 10, 8, g);                     // hair below the pagri
+  }
+  // proud curled moustache (its tips peek out from behind too)
+  const my = y + 5, w = isFront ? 0 : 5;
+  limb(g, '#20130c', 2.6, [x - 1 - w, my, x - 8 - w, my + 2, x - 12 - w, my - 2]);
+  limb(g, '#20130c', 2.6, [x + 1 + w, my, x + 8 + w, my + 2, x + 12 + w, my - 2]);
+  pagri(g, x, y, isFront, t);
+}
+
+function drawSheru(g, pose, t, isFront) {
+  if (pose === 'slide') {
+    shamla(g, 6, -38, t * 1.5, 26);
+    limb(g, '#e6e0cf', 12, [-8, -16, -24, -12, -20, -5]);        // legs kicked out
+    limb(g, '#e6e0cf', 12, [8, -16, 22, -8, 30, -5]);
+    shoe(g, -20, -4, -1);
+    shoe(g, 31, -4, 1);
+    shape(g, '#f4f1e8', [-19, -28, 19, -28, 15, -8, -15, -8]);
+    const o = getOutfit();
+    shape(g, o.coat, [-17, -29, 17, -29, 13, -13, -13, -13]);
+    limb(g, o.trim, 1.5, [-13, -14, 13, -14]);
+
+    limb(g, '#f4f1e8', 7, [-15, -25, -28, -16, -30, -4]);        // hand on the ground
+    limb(g, '#f4f1e8', 7, [15, -25, 27, -28, 33, -20]);
+    g.fillStyle = '#b9774a';
+    oval(-30, -3, 4, 3, g);
+    oval(34, -19, 3.5, 3.5, g);
+    g.save(); g.translate(0, -34); g.scale(0.9, 0.82);
+    head(g, 0, 0, isFront, t);
+    g.restore();
+    return;
+  }
+
+  // ---- running / jumping / standing ----
+  // t is the gait phase: one full turn = two steps. Left and right legs are half a turn apart,
+  // and each arm swings against the leg on its own side, like a real sprinter.
+  const air = pose === 'jump';
+  const m = pose === 'run' ? 1 : 0;                  // how much running motion to apply
+  const c = Math.cos(t), sn = Math.sin(t);
+  const bob = m * (1 - Math.abs(c)) * 3.5;           // body floats up between the strides
+  const twist = m * sn * 0.05;                       // shoulders counter-rotate against the hips
+  const hipY = -33 - bob * 0.5;
+
+  // legs: hip -> knee -> ankle, foot lifts while swinging forward and pushes back when planted
+  for (const s of [-1, 1]) {
+    const p = t + (s > 0 ? 0 : Math.PI);
+    let stride = Math.sin(p) * m;                    // -1 = foot behind, +1 = foot ahead
+    let lift = Math.max(0, Math.cos(p)) * m;         // swinging leg is off the ground
+    if (air) { lift = s < 0 ? 1 : 0.55; stride = 0.4; }
+    const fx = s * (8 + lift * 3);
+    const fy = -3 - lift * 15 - stride * 5;
+    const kx = s * (9 + lift * 5);
+    const ky = (hipY + fy) / 2 - 2 - lift * 9;       // knee drives up as the leg swings through
+    limb(g, '#e6e0cf', 13, [s * 6, hipY, kx, ky]);
+    limb(g, '#d9d2bd', 11, [kx, ky, fx, fy - 5]);
+    limb(g, '#bfb79f', 6.5, [fx, fy - 9, fx, fy - 4]);   // ankle cuff of the shalwar
+    shoe(g, fx, fy, s);
+  }
+
+  g.save();
+  g.translate(sn * m * 1.2, -bob);
+  g.translate(0, -36); g.rotate(twist); g.translate(0, 36);
+
+  // arms: elbows bent, fists pump between hip and chest
+  for (const s of [-1, 1]) {
+    const f = Math.sin(t + (s > 0 ? Math.PI : 0)) * m;   // +1 = arm forward
+    let ex, ey, hx, hy;
+    if (air) { ex = s * 27; ey = -68; hx = s * 31; hy = -82; }
+    else {
+      ex = s * (22 + (f < 0 ? -f * 4 : 0));
+      ey = -50 - f * 3;
+      const px2 = s * (19 - f * 7), py2 = -46 - f * 11;
+      hx = s * 21 + (px2 - s * 21) * m;
+      hy = -37 + (py2 + 37) * m;
+    }
+    limb(g, '#f4f1e8', 8, [s * 13, -64, ex, ey]);
+    limb(g, '#f4f1e8', 6, [ex, ey, hx, hy]);
+    g.fillStyle = '#b9774a';
+    oval(hx, hy, 3.8, 3.8, g);
+  }
+
+  if (isFront) shamla(g, 9, -76, t, 0);
+  torso(g, isFront, 0);
+  head(g, 0, -78, isFront, t);
+  if (!isFront) shamla(g, 3, -76, t, air ? 16 : 0);
+  g.restore();
+}
+
+function drawPlayer() {
+  const s = F / PZ;
+  const cx = px(player.x, PZ);
+  const ground = py(player.gy, PZ);
+  const k = s * 1.95 / 100;
+
+
+
+  const h = Math.max(0, player.y - player.gy);
+  const shrink = 1 / (1 + h * 0.35);
+  ctx.fillStyle = 'rgba(0,0,0,' + (0.42 * shrink) + ')';
+  oval(cx, ground, s * 0.85 * shrink, s * 0.24 * shrink);
+
+  const pose = player.slide > 0 ? 'slide' : !player.grounded ? 'jump' : 'run';
+  ctx.save();
+  ctx.translate(cx, py(player.y, PZ));
+  ctx.rotate((laneX(player.lane) - player.x) * 0.07);
+  ctx.scale(k, k);
+  drawSheru(ctx, pose, runPhase, false);
+if (boardTimer > 0) {
+  ctx.fillStyle = '#141c2e';
+  oval(0, 12, 68, 13);
+  ctx.fillStyle = '#4deeea';
+  oval(0, 9, 58, 8);
+}
+
+  ctx.restore();
+
+  if (pose === 'slide') {                          // dust trail
+    ctx.fillStyle = 'rgba(225,210,185,.6)';
+    for (let i = 0; i < 6; i++) {
+      const p = (clock * 3 + i / 6) % 1;
+      oval(cx + (i - 2.5) * s * 0.25, py(player.y, PZ) + p * s * 0.5, s * 0.12 * (1 - p), s * 0.09 * (1 - p));
+    }
+  }
+}
+
+/* ================= RENDER ================= */
+function render() {
+  ctx.save();
+  if (shake > 0) ctx.translate((Math.random() - 0.5) * shake * 30, (Math.random() - 0.5) * shake * 30);
+
+  drawSky();
+  drawGround();
+  drawBuildings();
+  drawPoles();
+    const gGap = 28, gFirst = Math.floor((dist - PZ) / gGap);
+  ctx.strokeStyle = 'rgba(42,49,78,.65)'; ctx.lineWidth = 3;
+  for (let i = gFirst + 6; i >= gFirst; i--) {
+    const z = i * gGap - dist + PZ;
+    if (z < NEAR + 2 || z > FAR - 10) continue;
+    const xL = px(-3.6, z), xR = px(3.6, z), yTop = py(5.8, z), yBase = py(0.35, z);
+    ctx.beginPath();
+    ctx.moveTo(xL, yBase); ctx.lineTo(xL, yTop); ctx.lineTo(xR, yTop); ctx.lineTo(xR, yBase);
+    ctx.stroke();
+  }
+
+
+  // painter's algorithm: far things first. Long things (trains, ramps) are sorted by
+  // their far end, so anything riding on top of them is drawn after them.
+  const items = [{ z: PZ, key: PZ, kind: 'player' }];
+  for (const o of obstacles) {
+    const z = o.d - dist + PZ;
+    if (z >= FAR || z + o.len <= NEAR) continue;
+    const key = (o.type === 'train' || o.type === 'ramp') ? z + o.len : z;
+    items.push({ z, key, kind: o.type, o });
+  }
+  for (const c of coinList) {
+    const z = c.d - dist + PZ;
+    if (z < FAR && z > NEAR + 1) items.push({ z, key: z, kind: 'coin', o: c });
+  }
+  for (const m of magnetList) {
+    const z = m.d - dist + PZ;
+    if (z < FAR && z > NEAR + 1) items.push({ z, key: z, kind: 'magnet', o: m });
+  }
+for (const b of boardList) {
+  const z = b.d - dist + PZ;
+  if (z < FAR && z > NEAR + 1) items.push({ z, key: z, kind: 'board', o: b });
+}
+
+
+  items.sort((a, b) => b.key - a.key);
+
+  for (const it of items) {
+    ctx.globalAlpha = it.z > FAR - 35 ? Math.max(0, (FAR - it.z) / 35) : 1;
+    if (it.kind === 'player') drawPlayer();
+    else if (it.kind === 'train') drawTrain(it.o);
+    else if (it.kind === 'ramp') drawRamp(it.o);
+    else if (it.kind === 'coin') drawCoin(it.o, it.z);
+    else if (it.kind === 'magnet') {
+      const s = F / it.z, cx = px(laneX(it.o.lane), it.z), cy = py(it.o.y, it.z), r = 0.45 * s;
+      ctx.strokeStyle = '#ff4d4d'; ctx.lineWidth = Math.max(2, r * 0.45);
+      ctx.beginPath(); ctx.arc(cx, cy, r * 0.7, Math.PI, 0); ctx.stroke();
+      ctx.fillStyle = '#e5e9f0';
+      ctx.fillRect(cx - r * 0.92, cy, r * 0.42, r * 0.55);
+      ctx.fillRect(cx + r * 0.5, cy, r * 0.42, r * 0.55);
+    }
+else if (it.kind === 'board') {
+  const s = F / it.z, cx = px(laneX(it.o.lane), it.z), cy = py(it.o.y, it.z);
+  ctx.fillStyle = '#182238';
+  oval(cx, cy, 0.72 * s, 0.16 * s);
+  ctx.fillStyle = '#4deeea';
+  oval(cx, cy - 0.03 * s, 0.62 * s, 0.1 * s);
+}
+
+    else if (it.z > NEAR + 1.5) {
+      // fade barriers that have already passed, so they never hide Sheru Bhai
+      if (it.z < PZ - 0.6) ctx.globalAlpha = 0.35;
+      (it.kind === 'low' ? drawLow : drawHigh)(it.o, it.z);
+    }
+  }
+  ctx.globalAlpha = 1;
+
+  // distance haze
+  ctx.fillStyle = fogGrad;
+  ctx.fillRect(-20, fogY0, W + 40, fogH);
+  ctx.restore();
+  if (magnetTimer > 0 && state === 'play') {
+    const pCx = px(player.x, PZ), pCy = py(player.y + 1.1, PZ);
+    const pulse = 1 + Math.sin(clock * 12) * 0.12;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,92,92,.75)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(pCx, pCy, 34 * pulse, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+for (const p of particles) {
+  if (p.z <= NEAR + 1.5) continue;
+  const r = Math.min(28, Math.max(2, (1.4 * F) / p.z));
+  ctx.globalAlpha = Math.max(0, Math.min(1, p.life / p.maxLife));
+  ctx.fillStyle = p.color;
+  oval(px(p.x, p.z), py(p.y, p.z), r, r);
+}
+
+  ctx.globalAlpha = 1;
+if (state === 'play') {
+  const cycle = (score % 12000) / 12000;
+  const sunsetAmt = Math.max(0, 1 - Math.abs(cycle - 0.42) / 0.18);
+  const nightAmt = cycle < 0.5 ? 0 : cycle < 0.78 ? (cycle - 0.5) / 0.28 : 1 - (cycle - 0.78) / 0.22;
+  const tint = nightAmt > 0.05
+    ? `rgba(12, 20, 56, ${(Math.max(0, nightAmt) * 0.55).toFixed(3)})`
+    : `rgba(255, 165, 85, ${(sunsetAmt * 0.28).toFixed(3)})`;
+  ctx.fillStyle = tint;
+  ctx.fillRect(0, 0, W, H);
+}
+
+  ctx.strokeStyle = `rgba(255,240,190,${diff * 0.35})`; ctx.lineWidth = 2;
+  for (let i = 0; i < 10; i++) {
+    const y = ((i * 97 + clock * 900) % H);
+    const sideX = i % 2 === 0 ? 0 : W;
+    const dir = i % 2 === 0 ? 1 : -1;
+    ctx.beginPath(); ctx.moveTo(sideX, y); ctx.lineTo(sideX + dir * (28 + diff * 36), y); ctx.stroke();
+  }
+  if (bannerTimer > 0 && state === 'play') {
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, bannerTimer * 1.4);
+    const by = Math.max(96, Math.min(horizon - 40, 124));
+    ctx.font = '900 15px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffe066';
+    ctx.fillText(bannerText, W / 2, by);
+    ctx.restore();
+  }
+
+  ctx.fillStyle = vignette;
+  ctx.fillRect(0, 0, W, H);
+}
+
+function drawHero(t) {                             // front view on the start card
+
+  const c = $('hero'), g = c.getContext('2d');
+  g.clearRect(0, 0, c.width, c.height);
+  g.fillStyle = 'rgba(0,0,0,.35)';
+  oval(150, 312, 75, 14, g);
+  g.save();
+  g.translate(150, 308);
+  g.scale(2.6, 2.6);
+  drawSheru(g, 'idle', t, true);
+  g.restore();
+}
+
+/* ================= MAIN LOOP ================= */
+let last = 0;
+function loop(now) {
+  const dt = Math.min(0.04, Math.max(0, (now - last) / 1000));
+  last = now;
+  if (state !== 'pause') {
+    clock += dt;
+    if (shake > 0) shake = Math.max(0, shake - dt);
+  }
+  if (state === 'play') update(dt);
+  render();
+  if (state === 'menu') drawHero(clock * 3);
+  requestAnimationFrame(loop);
+}
+
+window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', () => setTimeout(resize, 200));
+resize();
+reset();
+if ($('lobbyCoins')) $('lobbyCoins').textContent = 'COINS ' + totalCoins;
+if ($('lobbyBest')) $('lobbyBest').textContent = 'BEST ' + best;
+
+  requestAnimationFrame(now => { last = now; loop(now); });
+</script>
+</body>
+</html>
